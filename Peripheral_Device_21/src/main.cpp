@@ -21,7 +21,7 @@
 #define DATA_SIZE 104
 
 uint8_t dummy_data_full[DATA_SIZE];
-int64_t timestamps_log[4096] = {0};
+//int64_t timestamps_log[4096] = {0};
 
 uint32_t packet_id = 0;
 std::atomic<bool> waiting_for_confirm(false);

@@ -304,7 +304,7 @@ void loop() {
       uint32_t current_buffer_length = buffer_data_length.exchange(0);
       
       throughput_kps = (current_buffer_length * 8.0)/1000.0;
-      packets = current_buffer_length / BUFFER_SIZE_BYTES;
+      packets = current_buffer_length / (BUFFER_SIZE_BYTES - sizeof(uint32_t));
       unsigned long experiment_time = current_time - connection_start_time;
 
       Serial.printf("Total time: %lu | Packets: %d | Throughput: %.2f kps | Packet Loss per Second: %lu | Total Packet Loss: %lu\n", 

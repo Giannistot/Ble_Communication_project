@@ -19,7 +19,7 @@
 
 //Print latency only every N packets. Serial.printf on every ACK causes blocking.
 //the NimBLE host task (115200 baud) and reduces throughput.
-#define LATENCY_PRINT_EVERY 1
+#define LATENCY_PRINT_EVERY 50
 
 //If no ACK arrives for a certain number of ms while the window is full, we break the deadlock.
 #define ACK_TIMEOUT_MS 200

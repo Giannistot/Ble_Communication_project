@@ -157,6 +157,12 @@ void setup() {
 
     memset(dummy_data_full, 0, sizeof(dummy_data_full));
 
+    for (int i = 4; i < sizeof(dummy_data_full); i++) {
+        if (i % 3 == 0)      dummy_data_full[i] = 175;
+        else if (i % 3 == 1) dummy_data_full[i] = 217;
+        else                 dummy_data_full[i] = 33;
+    }
+
     pServer->start();
 
     NimBLEAdvertising* pAdvertising = NimBLEDevice::getAdvertising();
@@ -196,19 +202,12 @@ void loop() {
     * NimBLE FreeRTOS tasks to process incoming ACKs and clear the buffer.
     */
     if (in_flight < WINDOW) {
-        for (int i = 4; i < sizeof(dummy_data_full); i++) {
-            if (i % 3 == 0)      dummy_data_full[i] = 175;
-            else if (i % 3 == 1) dummy_data_full[i] = 217;
-            else                 dummy_data_full[i] = 33;
-        }
-
         //packet_id++;
         uint32_t next_packet_id = packet_id + 1;
         memcpy(dummy_data_full, &next_packet_id, sizeof(next_packet_id));
         pCharacteristic->setValue(dummy_data_full, sizeof(dummy_data_full));
 
         bool success = pCharacteristic->notify();
-
 
         if(success)
         {

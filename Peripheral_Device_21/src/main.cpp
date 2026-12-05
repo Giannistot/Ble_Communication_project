@@ -4,6 +4,8 @@
 #include "esp_log.h"
 #include "host/ble_gap.h"
 #include <atomic>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 
 #define SERVICE_UUID "2e75afd8-1981-4b3c-b5f5-256539a37d3f"
 #define CHARACTERISTIC_UUID "54bbb94b-b2e8-44b4-82cf-94bf26d02f9d"
@@ -39,6 +41,9 @@ volatile bool deviceConnected = false;
 volatile bool subscribed = false;
 volatile unsigned long last_ack_time = 0;
 
+struct LatSample { uint32_t id; int64_t rtt_us; };
+static QueueHandle_t latQueue = nullptr;
+
 static NimBLEServer* pServer;
 NimBLECharacteristic* pCharacteristic = NULL;
 NimBLECharacteristic* pAckCharacteristic = NULL;
@@ -60,10 +65,11 @@ class ackCallbacks : public NimBLECharacteristicCallbacks {
 
             int64_t start_time = timestamps_log[received_id % 4096];
 
-            if (start_time > 0 && (received_id % LATENCY_PRINT_EVERY) == 0) {
+            if (start_time > 0 && (received_id % LATENCY_PRINT_EVERY) == 0 && latQueue) {
                 int64_t rtt_us = end_time - start_time;
                 float latency_ms = rtt_us / 2000.0; // One-way latency (RTT/2) σε ms
-                Serial.printf("ID: %u | Latency: %.2f ms\n", received_id, latency_ms);
+                //Serial.printf("ID: %u | Latency: %.2f ms\n", received_id, latency_ms);
+                xQueueSend(latQueue, &s, 0);
             }
         }
     }
@@ -163,6 +169,8 @@ void setup() {
         else                 dummy_data_full[i] = 33;
     }
 
+    latQueue = xQueueCreate(128, sizeof(LatSample));
+    
     pServer->start();
 
     NimBLEAdvertising* pAdvertising = NimBLEDevice::getAdvertising();
@@ -180,6 +188,12 @@ void loop() {
     if (!subscribed) {
         delay(1); // Give time to the idle task 
         return;
+    }
+    
+    LatSample s;
+    while (xQueueReceive(latQueue, &s, 0) == pdTRUE) {
+        Serial.printf("ID: %lu | Latency: %.2f ms\n",
+                      (unsigned long)s.id, s.rtt_us / 1000.0f);
     }
 
     // Determine the current number of unacknowledged packets (in-flight) 

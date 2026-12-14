@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <atomic>
-#include "host/ble_gap.h"
+//#include "host/ble_gap.h"
 
 #define SERVICE_UUID "2e75afd8-1981-4b3c-b5f5-256539a37d3f"
 #define CHARACTERISTIC_UUID "54bbb94b-b2e8-44b4-82cf-94bf26d02f9d"
@@ -13,12 +13,12 @@
 //Select value of phy level 1:1M (1Mbps), 2:2M(2Mbps), 3:Coded_2 (500kbps), 4:Coded_8 (125kbps)
 #define PHY_LEVEL 1
 
-#define CONN_INTERVAL 80
+#define CONN_INTERVAL 24
 
 static const NimBLEAdvertisedDevice* advDevice;
 
-static bool doConnect = false;
-static bool isConnected = false;
+static std::atomic<bool> doConnect(false);
+static std::atomic<bool> isConnected(false);
 
 uint8_t buffer_data[BUFFER_SIZE_BYTES];
 /*atomic<uint32_t> ensures that the 3 steps (Load-Add-Store) (line 75) are performed 
@@ -30,8 +30,8 @@ std::atomic<uint32_t> buffer_data_length(0);
 float throughput_kps = 0;
 int packets = 0;
 uint32_t expected_packet_id;
-uint32_t total_packet_loss;
-uint32_t packet_loss_per_sec;
+std::atomic<uint32_t> total_packet_loss(0);
+std::atomic<uint32_t> packet_loss_per_sec(0);
 
 unsigned long last_time = 0;
 unsigned long current_time = 0;
@@ -41,7 +41,7 @@ NimBLERemoteCharacteristic* pAckChr = nullptr;
 
 //*****************Callbacks**********************
 class MyclientCallbacks : public NimBLEClientCallbacks{//Callback for connction/disconnection of Client
-  void onConnect(NimBLEClient* pClient){
+  void onConnect(NimBLEClient* pClient) override{
     Serial.println(">>> Client is connected to Server");
 
     uint16_t conn_id = pClient -> getConnHandle();
@@ -73,22 +73,22 @@ class MyclientCallbacks : public NimBLEClientCallbacks{//Callback for connction/
     }
   }
 
-  void onDisconnect(NimBLEClient* pClient){
-    Serial.println(">>>Disconnected");
+  void onDisconnect(NimBLEClient* pClient, int reason) override{
+    Serial.printf(">>> Disconnected. Reason code: %d\n", reason);
     isConnected = false;
   }
 
-  void onPhyUpdate(NimBLEClient* pClient, uint8_t txPhy, uint8_t rxPhy) {
+  void onPhyUpdate(NimBLEClient* pClient, uint8_t txPhy, uint8_t rxPhy) override{
       Serial.printf(">>> [CENTRAL CONFIRMATION] PHY Updated! TX PHY: %d | RX PHY: %d\n", txPhy, rxPhy);
   }
 
-  void onPassKeyEntry(NimBLEConnInfo& connInfo)
+  void onPassKeyEntry(NimBLEConnInfo& connInfo)override
   {
     Serial.print("Server passkey entry\n");
     NimBLEDevice::injectPassKey(connInfo, 123456);
   }
 
-  void onAuthenticationComplete(NimBLEConnInfo& connInfo)
+  void onAuthenticationComplete(NimBLEConnInfo& connInfo)override
   {
     if(connInfo.isEncrypted())
     {
@@ -208,16 +208,45 @@ bool connectToServer(){
   }
 
   //4)-----------Notify------------
+  // if(pChr->canNotify())
+  // {
+  //   expected_packet_id = 1;
+  //   total_packet_loss = 0;
+  //   packet_loss_per_sec = 0;
+  //   buffer_data_length = 0;
+  //   last_time = millis();
+  //   connection_start_time = last_time;
+  //   pChr->subscribe(true, notifyCallback);
+  //   Serial.println("Subscribe! Waiting for data...");
+  // }
+  // else
+  // {
+  //   Serial.println("Characteristic does not support Notify. Disconnection...");
+  //   pClient->disconnect();
+  //   return false;
+  // }
+
   if(pChr->canNotify())
   {
     expected_packet_id = 1;
     total_packet_loss = 0;
     packet_loss_per_sec = 0;
     buffer_data_length = 0;
-    last_time = millis();
-    connection_start_time = last_time;
+
     pChr->subscribe(true, notifyCallback);
     Serial.println("Subscribe! Waiting for data...");
+
+    // READY: λέμε στον peripheral ότι ο central είναι έτοιμος να δεχτεί δεδομένα
+    if (pAckChr != nullptr) {
+      uint32_t ready = 0;
+      bool ok = pAckChr->writeValue((uint8_t*)&ready, sizeof(ready), false);
+      Serial.printf(">>> READY write ok=%d\n", ok);
+    } else {
+      Serial.println(">>> pAckChr is NULL, READY not sent");
+    }
+
+    last_time = millis();
+    connection_start_time = last_time;
   }
   else
   {
@@ -269,8 +298,8 @@ void loop() {
   // }
   // Serial.println();
 
-  if(doConnect){
-    doConnect = false;
+  if(doConnect.exchange(false)){
+    //doConnect = false;
 
     if(connectToServer())
     {
@@ -302,13 +331,16 @@ void loop() {
       // This prevents data loss (race conditions) if a new BLE packet arrives 
       // while the main loop is busy calculating or printing.
       uint32_t current_buffer_length = buffer_data_length.exchange(0);
-      
-      throughput_kps = (current_buffer_length * 8.0)/1000.0;
+      uint32_t current_loss_sec = packet_loss_per_sec.exchange(0);
+      uint32_t current_total_loss = total_packet_loss.load();
+
+      throughput_kps = (current_buffer_length * 8.0) / 1000.0;
       packets = current_buffer_length / (BUFFER_SIZE_BYTES - sizeof(uint32_t));
       unsigned long experiment_time = current_time - connection_start_time;
 
-      Serial.printf("Total time: %lu | Packets: %d | Throughput: %.2f kps | Packet Loss per Second: %lu | Total Packet Loss: %lu\n", 
-                                      experiment_time, packets, throughput_kps, packet_loss_per_sec, total_packet_loss);
+      Serial.printf("Total time: %lu | Packets: %d | Throughput: %.2f kps | Packet Loss per Second: %lu | Total Packet Loss: %lu\n",
+                    experiment_time, packets, throughput_kps,
+                    (unsigned long)current_loss_sec, (unsigned long)current_total_loss);
 
       last_time += 1000;
       //buffer_data_length = 0;

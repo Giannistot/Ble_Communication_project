@@ -2,7 +2,7 @@
 #include <NimBLEDevice.h>
 #include "esp_timer.h"
 #include "esp_log.h"
-#include "host/ble_gap.h"
+//#include "host/ble_gap.h"
 #include <atomic>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -24,7 +24,7 @@
 #define LATENCY_PRINT_EVERY 50
 
 //If no ACK arrives for a certain number of ms while the window is full, we break the deadlock.
-#define ACK_TIMEOUT_MS 200
+#define ACK_TIMEOUT_MS 1000
 
 //Select value of phy level 1:1M (1Mbps), 2:2M(2Mbps), 3:Coded_2 (500kbps), 4:Coded_8 (125kbps)
 #define PHY_LEVEL 1
@@ -39,10 +39,13 @@ std::atomic<uint32_t> last_acked_id(0);
 
 volatile bool deviceConnected = false;
 volatile bool subscribed = false;
-volatile unsigned long last_ack_time = 0;
+std::atomic<bool> streaming(false);
+std::atomic<unsigned long> last_ack_time(0);
+
 
 struct LatSample { uint32_t id; int64_t rtt_us; };
 static QueueHandle_t latQueue = nullptr;
+
 
 static NimBLEServer* pServer;
 NimBLECharacteristic* pCharacteristic = NULL;
@@ -58,6 +61,15 @@ class ackCallbacks : public NimBLECharacteristicCallbacks {
             uint32_t received_id;
             memcpy(&received_id, rx_data.data(), sizeof(uint32_t));
 
+            if (subscribed && received_id == 0) {            
+                packet_id = 0;
+                last_acked_id = 0;
+                last_ack_time = millis();
+                memset(timestamps_log, 0, sizeof(timestamps_log));
+                streaming = true;              
+                return;
+            }
+
             if (received_id > last_acked_id.load()) {
                 last_acked_id = received_id;
             }
@@ -66,10 +78,10 @@ class ackCallbacks : public NimBLECharacteristicCallbacks {
             int64_t start_time = timestamps_log[received_id % 4096];
 
             if (start_time > 0 && (received_id % LATENCY_PRINT_EVERY) == 0 && latQueue) {
-                int64_t rtt_us = end_time - start_time;
-                float latency_ms = rtt_us / 2000.0; // One-way latency (RTT/2) σε ms
-                //Serial.printf("ID: %u | Latency: %.2f ms\n", received_id, latency_ms);
-                xQueueSend(latQueue, &s, 0);
+                LatSample sample;
+                sample.id = received_id;
+                sample.rtt_us = end_time - start_time;
+                xQueueSend(latQueue, &sample, 0);
             }
         }
     }
@@ -87,6 +99,7 @@ class dataCallbacks : public NimBLECharacteristicCallbacks {
             Serial.println(">>> Central subscribed, starting transmission");
         } else {
             subscribed = false;
+            streaming = false;
         }
     }
 };
@@ -127,11 +140,12 @@ class serverCallbacks : public NimBLEServerCallbacks {
     void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) override {
         deviceConnected = false;
         subscribed = false;
+        streaming = false;
         Serial.printf(">>> Device %d disconnected. Reason code: %d.\n", connInfo.getConnHandle(), reason);
         NimBLEDevice::startAdvertising();
     }
 
-    void onPhyUpdate(NimBLEConnInfo& connInfo, uint8_t txPhy, uint8_t rxPhy) {
+    void onPhyUpdate(NimBLEConnInfo& connInfo, uint8_t txPhy, uint8_t rxPhy) override{
         Serial.printf(">>> [PERIPHERAL CONFIRMATION] PHY Updated! TX PHY: %d | RX PHY: %d\n", txPhy, rxPhy);
     }
 };
@@ -185,7 +199,7 @@ void setup() {
 }
 
 void loop() {
-    if (!subscribed) {
+    if (!subscribed || !streaming) {
         delay(1); // Give time to the idle task 
         return;
     }
@@ -201,7 +215,7 @@ void loop() {
     uint32_t in_flight = packet_id - last_acked_id.load();
 
     // Safety: if an ACK is lost and the window remains full, unblock it
-    if (in_flight >= WINDOW && (millis() - last_ack_time) > ACK_TIMEOUT_MS) {
+    if (in_flight >= WINDOW && (millis() - last_ack_time.load()) > ACK_TIMEOUT_MS) {
         last_acked_id = packet_id;
         last_ack_time = millis();
         in_flight = 0;
@@ -221,13 +235,13 @@ void loop() {
         memcpy(dummy_data_full, &next_packet_id, sizeof(next_packet_id));
         pCharacteristic->setValue(dummy_data_full, sizeof(dummy_data_full));
 
+        timestamps_log[next_packet_id % 4096] = esp_timer_get_time();
+
         bool success = pCharacteristic->notify();
 
         if(success)
         {
             packet_id = next_packet_id;
-            timestamps_log[packet_id % 4096] = esp_timer_get_time();
-
         }
         else {
             delay(1);

@@ -32,7 +32,7 @@ static NimBLEClient* pClient = nullptr;
 static std::atomic<bool>                   doConnect{false};
 static std::atomic<bool>                   resetTimers{false};
 static std::atomic<struct ble_l2cap_chan*> g_chan{nullptr};
-static std::atomic<uint32_t>               unstallSeq{0};
+//static std::atomic<uint32_t>               unstallSeq{0};
 static SemaphoreHandle_t                   txUnstalledSem = nullptr;
 
 // ------------------------------ Measurement state ----------------------------
@@ -114,7 +114,7 @@ static int l2capClientEventCb(struct ble_l2cap_event* event, void* arg) {
         }
 
         case BLE_L2CAP_EVENT_COC_TX_UNSTALLED: {
-            unstallSeq.fetch_add(1, std::memory_order_release);
+            //unstallSeq.fetch_add(1, std::memory_order_release);
             xSemaphoreGive(txUnstalledSem);
             return 0;
         }

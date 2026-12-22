@@ -33,7 +33,7 @@ static std::atomic<bool>                   doConnect{false};
 static std::atomic<bool>                   resetTimers{false};
 static std::atomic<struct ble_l2cap_chan*> g_chan{nullptr};
 //static std::atomic<uint32_t>               unstallSeq{0};
-static SemaphoreHandle_t                   txUnstalledSem = nullptr;
+//static SemaphoreHandle_t                   txUnstalledSem = nullptr;
 
 // ------------------------------ Measurement state ----------------------------
 static std::atomic<uint32_t> buffer_data_length{0};
@@ -75,7 +75,7 @@ static int l2capClientEventCb(struct ble_l2cap_event* event, void* arg) {
 
             g_chan.store(event->connect.chan);
             resetTimers.store(true);
-            xSemaphoreGive(txUnstalledSem);
+            //xSemaphoreGive(txUnstalledSem);
             return 0;
         }
 
@@ -115,13 +115,13 @@ static int l2capClientEventCb(struct ble_l2cap_event* event, void* arg) {
 
         case BLE_L2CAP_EVENT_COC_TX_UNSTALLED: {
             //unstallSeq.fetch_add(1, std::memory_order_release);
-            xSemaphoreGive(txUnstalledSem);
+            //xSemaphoreGive(txUnstalledSem);
             return 0;
         }
 
         case BLE_L2CAP_EVENT_COC_DISCONNECTED: {
             g_chan.store(nullptr);
-            xSemaphoreGive(txUnstalledSem);
+            //xSemaphoreGive(txUnstalledSem);
             Serial.println(">>> CoC channel down");
             return 0;
         }
@@ -236,7 +236,7 @@ void setup() {
                   CONFIG_BT_NIMBLE_L2CAP_COC_MAX_NUM);
 
     echoQueue = xQueueCreate(64, sizeof(uint32_t));
-    txUnstalledSem = xSemaphoreCreateBinary();
+    //txUnstalledSem = xSemaphoreCreateBinary();
     initCocMemoryPool();
 
     NimBLEDevice::init("ESP32C6_CENTRAL");

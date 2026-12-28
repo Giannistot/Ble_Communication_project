@@ -8,12 +8,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
+#include "host/ble_hs.h"
+#include "host/ble_hs_hci.h"
 
 // ----------------------------- Configuration ---------------------------------
 #define SERVICE_UUID  "2e75afd8-1981-4b3c-b5f5-256539a37d3f"
 #define L2CAP_PSM     192
 #define COC_MTU       1024
-#define PHY_LEVEL     2     // 1: 1M, 2: 2M, 3: Coded S=2, 4: Coded S=8
+#define PHY_LEVEL     1     // 1: 1M, 2: 2M, 3: Coded S=2, 4: Coded S=8
 #define CONN_INTERVAL 80   // Number * 1.25 ms
 #define ECHO_EVERY    1    // 0 = echo disabled
 
@@ -62,9 +64,20 @@ static int l2capClientEventCb(struct ble_l2cap_event* event, void* arg) {
                 return 0;
             }
             struct ble_l2cap_chan_info info;
-            ble_l2cap_get_chan_info(event->connect.chan, &info);
-            Serial.printf(">>> CoC channel up! Our MTU: %u | Peer MTU: %u. Waiting for data...\n",
-                          info.our_l2cap_mtu, info.peer_l2cap_mtu);
+            //ble_l2cap_get_chan_info(event->connect.chan, &info);
+            // Serial.printf(">>> CoC channel up! Our MTU: %u | Peer MTU: %u. Waiting for data...\n",
+            //               info.our_l2cap_mtu, info.peer_l2cap_mtu);
+            //----------print the total credits------------
+            if (event->connect.status == 0) {
+                struct ble_l2cap_chan_info info;
+                if (ble_l2cap_get_chan_info(event->connect.chan, &info) == 0) {
+                    uint16_t mps = MYNEWT_VAL_BLE_L2CAP_COC_MPS;
+                    uint16_t tx_credits = (info.peer_coc_mtu + mps - 1) / mps;
+                    uint16_t rx_credits = (info.our_coc_mtu + mps - 1) / mps;
+                    Serial.printf("L2CAP Connected -> MPS: %u | Peer MTU: %u -> TX Credits: %u | Our MTU: %u -> RX Credits: %u\n",
+                                mps, info.peer_coc_mtu, tx_credits, info.our_coc_mtu, rx_credits);
+                }
+            }
 
             expected_packet_id = 1;
             buffer_data_length.store(0);
@@ -241,6 +254,17 @@ void setup() {
 
     NimBLEDevice::init("ESP32C6_CENTRAL");
     NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+
+    // // Αποκλεισμός καναλιών BLE 0–8 (επικάλυψη με Wi-Fi Channel 1)
+    // uint8_t chan_map[5] = { 0x00, 0xFE, 0xFF, 0xFF, 0x1F };
+    // int rce = ble_hs_hci_set_chan_class(chan_map);
+
+    // if (rce == 0) {
+    //     Serial.println("Channel Map updated: Wi-Fi Ch 1 excluded!");
+    // } else {
+    //     Serial.printf("Failed to set Channel Map, error: %d\n", rce);
+    // }
+    
     NimBLEDevice::setSecurityAuth(false, true, true);
     NimBLEDevice::setSecurityIOCap(BLE_HS_IO_KEYBOARD_ONLY);
 

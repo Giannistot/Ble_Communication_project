@@ -10,13 +10,14 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "esp_bt.h"
 
 // ----------------------------- Configuration ---------------------------------
 #define SERVICE_UUID        "2e75afd8-1981-4b3c-b5f5-256539a37d3f"
 #define L2CAP_PSM           192   // 0x00C0
 #define COC_MTU             1024  // largest SDU (message) this channel accepts
 #define DATA_SIZE           238   // 4 bytes id + N bytes payload
-#define PHY_LEVEL           2     // 1: 1M, 2: 2M, 3: Coded S=2, 4: Coded S=8
+#define PHY_LEVEL           1     // 1: 1M, 2: 2M, 3: Coded S=2, 4: Coded S=8
 
 // Real-Time QoS Deadlines (RTT thresholds in microseconds)
 #define DEADLINE_STRICT_US  50000U   // 50 ms  - Real-Time Sports / IMU Control
@@ -193,6 +194,7 @@ class serverCallbacks : public NimBLEServerCallbacks {
                 break;
         }
         if (rc != 0) Serial.printf(">>> Failed to send PHY request. Error: %d\n", rc);
+
     }
 
     void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) override {
@@ -239,7 +241,8 @@ void setup() {
     }
 
     NimBLEDevice::init("First_NimBle_21");
-    NimBLEDevice::setPower(ESP_PWR_LVL_P9);
+    NimBLEDevice::setPower(ESP_PWR_LVL_P18);
+
     NimBLEDevice::setSecurityAuth(false, true, true);
     NimBLEDevice::setSecurityPasskey(123456);
     NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);

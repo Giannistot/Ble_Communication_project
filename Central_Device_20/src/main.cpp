@@ -2,6 +2,7 @@
 #include <NimBLEDevice.h>
 #include <atomic>
 #include "host/ble_gap.h"
+#include "os/os_mbuf.h"
 
 #define SERVICE_UUID            "2e75afd8-1981-4b3c-b5f5-256539a37d3f"
 #define CHARACTERISTIC_UUID     "54bbb94b-b2e8-44b4-82cf-94bf26d02f9d"
@@ -11,10 +12,10 @@
 #define MAX_BUFFER_SIZE_BYTES 512
 
 // PHY level -> 1: 1M (1Mbps), 2: 2M (2Mbps), 3: Coded S=2 (500kbps), 4: Coded S=8 (125kbps)
-#define PHY_LEVEL 1
+#define PHY_LEVEL 2
 
 // Connection interval in units of 1.25ms (e.g., 80 = 100ms, 24 = 30ms, 12 = 15ms)
-#define CONN_INTERVAL 80
+#define CONN_INTERVAL 24
 
 static const NimBLEAdvertisedDevice* advDevice = nullptr;
 static NimBLEClient* pClient                   = nullptr;
@@ -211,11 +212,61 @@ bool connectToServer() {
   return true;
 }
 
+// void printNimbleRuntimeDiagnostics() {
+//   Serial.println("\n===== NIMBLE RUNTIME & CONFIG DIAGNOSTICS =====");
+
+//   // 1. Host macros που είδε ο compiler στο sketch σου
+//   #ifdef CONFIG_BT_NIMBLE_MAX_CONNECTIONS
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MAX_CONNECTIONS    = %d\n", CONFIG_BT_NIMBLE_MAX_CONNECTIONS);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_ACL_BUF_COUNT
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_ACL_BUF_COUNT      = %d\n", CONFIG_BT_NIMBLE_ACL_BUF_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT = %d\n", CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE  = %d\n", CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE);
+//   #endif
+//   #ifdef MYNEWT_VAL_MSYS_1_BLOCK_COUNT
+//   Serial.printf("Mynewt      MYNEWT_VAL_MSYS_1_BLOCK_COUNT     = %d\n", MYNEWT_VAL_MSYS_1_BLOCK_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT  = %d\n", CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT);
+//   #endif
+//   #ifdef MYNEWT_VAL_MSYS_2_BLOCK_COUNT
+//     Serial.printf("Mynewt      MYNEWT_VAL_MSYS_2_BLOCK_COUNT       = %d\n", MYNEWT_VAL_MSYS_2_BLOCK_COUNT);
+//   #endif
+//   #ifdef MYNEWT_VAL_MSYS_2_BLOCK_SIZE
+//     Serial.printf("Mynewt      MYNEWT_VAL_MSYS_2_BLOCK_SIZE        = %d\n", MYNEWT_VAL_MSYS_2_BLOCK_SIZE);
+//   #endif
+
+//     // 2. Controller macros από το προμεταγλωττισμένο sdkconfig.h του ESP32-C6
+//   #ifdef CONFIG_BT_LE_MAX_CONNECTIONS
+//     Serial.printf("Ctrl Macro  CONFIG_BT_LE_MAX_CONNECTIONS        = %d\n", CONFIG_BT_LE_MAX_CONNECTIONS);
+//   #endif
+//   #ifdef CONFIG_BT_LE_ACL_BUF_COUNT
+//     Serial.printf("Ctrl Macro  CONFIG_BT_LE_ACL_BUF_COUNT          = %d\n", CONFIG_BT_LE_ACL_BUF_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_LE_ACL_BUF_SIZE
+//     Serial.printf("Ctrl Macro  CONFIG_BT_LE_ACL_BUF_SIZE           = %d\n", CONFIG_BT_LE_ACL_BUF_SIZE);
+//   #endif
+
+//   // 3. Η ΠΡΑΓΜΑΤΙΚΗ απόδειξη στη RAM (μετά το NimBLEDevice::init)
+//   Serial.printf("Runtime     os_msys_count()    (total blocks)   = %d\n", os_msys_count());
+//   Serial.printf("Runtime     os_msys_num_free() (free blocks)    = %d\n", os_msys_num_free());
+//   Serial.printf("Runtime     Free Heap                           = %lu bytes\n", (unsigned long)ESP.getFreeHeap());
+//   Serial.println("===============================================\n");
+// }
+
 void setup() {
   Serial.begin(921600);
   Serial.println("Starting NimBLE Client...");
 
   NimBLEDevice::init(" ");
+
+  //printNimbleRuntimeDiagnostics();
+
   NimBLEDevice::setSecurityAuth(false, true, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_KEYBOARD_ONLY);
   NimBLEDevice::setMTU(517);

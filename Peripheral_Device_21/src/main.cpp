@@ -17,7 +17,7 @@
 #define ACK_TIMEOUT_MS 2000
 
 // PHY level -> 1: 1M (1Mbps), 2: 2M (2Mbps), 3: Coded S=2 (500kbps), 4: Coded S=8 (125kbps)
-#define PHY_LEVEL 1
+#define PHY_LEVEL 2
 
 // Total packet size in bytes (first 4 bytes = uint32_t packet_id, rest = payload)
 #define DATA_SIZE 238

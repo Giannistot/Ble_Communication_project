@@ -237,11 +237,133 @@ static bool connectToServer() {
     }
     return true;
 }
+// void printNimbleRuntimeDiagnostics() {
+//   Serial.println("\n===== NIMBLE RUNTIME & CONFIG DIAGNOSTICS =====");
+
+//   // 1. Host macros που είδε ο compiler στο sketch σου
+//   #ifdef CONFIG_BT_NIMBLE_MAX_CONNECTIONS
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MAX_CONNECTIONS    = %d\n", CONFIG_BT_NIMBLE_MAX_CONNECTIONS);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_ACL_BUF_COUNT
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_ACL_BUF_COUNT      = %d\n", CONFIG_BT_NIMBLE_ACL_BUF_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT = %d\n", CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE  = %d\n", CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE);
+//   #endif
+//   #ifdef MYNEWT_VAL_MSYS_1_BLOCK_COUNT
+//   Serial.printf("Mynewt      MYNEWT_VAL_MSYS_1_BLOCK_COUNT     = %d\n", MYNEWT_VAL_MSYS_1_BLOCK_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT
+//     Serial.printf("Host Macro  CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT  = %d\n", CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT);
+//   #endif
+//   #ifdef MYNEWT_VAL_MSYS_2_BLOCK_COUNT
+//     Serial.printf("Mynewt      MYNEWT_VAL_MSYS_2_BLOCK_COUNT       = %d\n", MYNEWT_VAL_MSYS_2_BLOCK_COUNT);
+//   #endif
+//   #ifdef MYNEWT_VAL_MSYS_2_BLOCK_SIZE
+//     Serial.printf("Mynewt      MYNEWT_VAL_MSYS_2_BLOCK_SIZE        = %d\n", MYNEWT_VAL_MSYS_2_BLOCK_SIZE);
+//   #endif
+
+//     // 2. Controller macros από το προμεταγλωττισμένο sdkconfig.h του ESP32-C6
+//   #ifdef CONFIG_BT_LE_MAX_CONNECTIONS
+//     Serial.printf("Ctrl Macro  CONFIG_BT_LE_MAX_CONNECTIONS        = %d\n", CONFIG_BT_LE_MAX_CONNECTIONS);
+//   #endif
+//   #ifdef CONFIG_BT_LE_ACL_BUF_COUNT
+//     Serial.printf("Ctrl Macro  CONFIG_BT_LE_ACL_BUF_COUNT          = %d\n", CONFIG_BT_LE_ACL_BUF_COUNT);
+//   #endif
+//   #ifdef CONFIG_BT_LE_ACL_BUF_SIZE
+//     Serial.printf("Ctrl Macro  CONFIG_BT_LE_ACL_BUF_SIZE           = %d\n", CONFIG_BT_LE_ACL_BUF_SIZE);
+//   #endif
+
+//   // 3. Η ΠΡΑΓΜΑΤΙΚΗ απόδειξη στη RAM (μετά το NimBLEDevice::init)
+//   Serial.printf("Runtime     os_msys_count()    (total blocks)   = %d\n", os_msys_count());
+//   Serial.printf("Runtime     os_msys_num_free() (free blocks)    = %d\n", os_msys_num_free());
+//   Serial.printf("Runtime     Free Heap                           = %lu bytes\n", (unsigned long)ESP.getFreeHeap());
+//   Serial.println("===============================================\n");
+
+//   struct os_mbuf *m1 = os_msys_get(1, 0);
+//   if (m1) {
+//       uint16_t dlen1 = m1->om_omp->omp_databuf_len;
+//       Serial.printf("Runtime     MSYS_1 actual: %u blocks x %u B (block_size=%lu B)\n",
+//                     m1->om_omp->omp_pool->mp_num_blocks,
+//                     dlen1,
+//                     (unsigned long)m1->om_omp->omp_pool->mp_block_size);
+//       struct os_mbuf *m2 = os_msys_get(dlen1 + 1, 0);
+//       if (m2) {
+//           Serial.printf("Runtime     MSYS_2 actual: %u blocks x %u B (block_size=%lu B)\n",
+//                         m2->om_omp->omp_pool->mp_num_blocks,
+//                         m2->om_omp->omp_databuf_len,
+//                         (unsigned long)m2->om_omp->omp_pool->mp_block_size);
+//           os_mbuf_free_chain(m2);
+//       }
+//       os_mbuf_free_chain(m1);
+//   }
+// }
+
+// static void measureActualMsysPools() {
+//     struct os_mbuf* held[200];
+//     int n = 0;
+//     int cnt1 = 0, cnt2 = 0, cntOther = 0;
+
+//     while (n < 200) {
+//         struct os_mbuf* m = os_msys_get(1, 0);
+//         if (!m) break;
+//         held[n++] = m;
+//         uint16_t dlen = m->om_omp->omp_databuf_len;
+//         if (dlen == 112) cnt1++;
+//         else if (dlen == 304) cnt2++;
+//         else cntOther++;
+//     }
+
+//     for (int i = 0; i < n; i++) {
+//         os_mbuf_free_chain(held[i]);
+//     }
+
+//     uint32_t bytes1 = (uint32_t)cnt1 * 128;
+//     uint32_t bytes2 = (uint32_t)cnt2 * 320;
+//     Serial.printf("Exact MSYS_1: %d blocks x 128 B = %lu B (%.2f KiB)\n",
+//                   cnt1, (unsigned long)bytes1, bytes1 / 1024.0f);
+//     Serial.printf("Exact MSYS_2: %d blocks x 320 B = %lu B (%.2f KiB)\n",
+//                   cnt2, (unsigned long)bytes2, bytes2 / 1024.0f);
+//     Serial.printf("Exact TOTAL : %d blocks = %lu B (%.2f KiB) | Other: %d | Free after: %d\n",
+//                   cnt1 + cnt2, (unsigned long)(bytes1 + bytes2),
+//                   (bytes1 + bytes2) / 1024.0f, cntOther, os_msys_num_free());
+// }
+
+// static void measureActualMsys2() {
+//     struct os_mbuf* held[200];
+//     int n = 0;
+//     int cnt2 = 0, cntOther = 0;
+//     int freeBefore = os_msys_num_free();
+
+//     while (n < 200) {
+//         struct os_mbuf* m = os_msys_get(113, 0); // > 112 B -> στοχεύει απευθείας τη MSYS_2
+//         if (!m) break;
+//         held[n++] = m;
+//         if (m->om_omp->omp_databuf_len == 304) cnt2++;
+//         else cntOther++;
+//     }
+
+//     int freeWhileHeld = os_msys_num_free();
+
+//     for (int i = 0; i < n; i++) {
+//         os_mbuf_free_chain(held[i]);
+//     }
+
+//     uint32_t bytes2 = (uint32_t)cnt2 * 320;
+//     Serial.printf("Exact MSYS_2: %d blocks x 320 B = %lu B (%.2f KiB) | Other: %d\n",
+//                   cnt2, (unsigned long)bytes2, bytes2 / 1024.0f, cntOther);
+//     Serial.printf("os_msys_num_free(): before=%d | while MSYS_2 empty=%d | after=%d\n",
+//                   freeBefore, freeWhileHeld, os_msys_num_free());
+// }
 
 void setup() {
     Serial.begin(921600);
     delay(300);
     Serial.println("Starting NimBLE Native L2CAP Client...");
+    
     Serial.printf("Config -> MSYS_1: %d x %d | ACL: %d | COC: %d\n",
                   CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT,
                   CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE,
@@ -253,6 +375,11 @@ void setup() {
     initCocMemoryPool();
 
     NimBLEDevice::init("ESP32C6_CENTRAL");
+
+    // measureActualMsysPools();
+    // measureActualMsys2();
+    //printNimbleRuntimeDiagnostics();
+
     NimBLEDevice::setPower(ESP_PWR_LVL_P9);
 
     // // Αποκλεισμός καναλιών BLE 0–8 (επικάλυψη με Wi-Fi Channel 1)

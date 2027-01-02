@@ -221,6 +221,36 @@ static inline uint32_t cappedTimeoutMs(unsigned long last_print, uint32_t max_ms
     return (rem < max_ms) ? (uint32_t)rem : max_ms;
 }
 
+// static void measureActualMsysPools() {
+//     struct os_mbuf* held[200];
+//     int n = 0;
+//     int cnt1 = 0, cnt2 = 0, cntOther = 0;
+
+//     while (n < 200) {
+//         struct os_mbuf* m = os_msys_get(1, 0);
+//         if (!m) break;
+//         held[n++] = m;
+//         uint16_t dlen = m->om_omp->omp_databuf_len;
+//         if (dlen == 112) cnt1++;
+//         else if (dlen == 304) cnt2++;
+//         else cntOther++;
+//     }
+
+//     for (int i = 0; i < n; i++) {
+//         os_mbuf_free_chain(held[i]);
+//     }
+
+//     uint32_t bytes1 = (uint32_t)cnt1 * 128;
+//     uint32_t bytes2 = (uint32_t)cnt2 * 320;
+//     Serial.printf("Exact MSYS_1: %d blocks x 128 B = %lu B (%.2f KiB)\n",
+//                   cnt1, (unsigned long)bytes1, bytes1 / 1024.0f);
+//     Serial.printf("Exact MSYS_2: %d blocks x 320 B = %lu B (%.2f KiB)\n",
+//                   cnt2, (unsigned long)bytes2, bytes2 / 1024.0f);
+//     Serial.printf("Exact TOTAL : %d blocks = %lu B (%.2f KiB) | Other: %d | Free after: %d\n",
+//                   cnt1 + cnt2, (unsigned long)(bytes1 + bytes2),
+//                   (bytes1 + bytes2) / 1024.0f, cntOther, os_msys_num_free());
+// }
+
 void setup() {
     Serial.begin(921600);
     delay(300);
@@ -241,6 +271,9 @@ void setup() {
     }
 
     NimBLEDevice::init("First_NimBle_21");
+
+    //measureActualMsysPools();
+    
     NimBLEDevice::setPower(ESP_PWR_LVL_P18);
 
     NimBLEDevice::setSecurityAuth(false, true, true);
